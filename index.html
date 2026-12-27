@@ -89,6 +89,7 @@ dialog h2{margin:0 0 12px;font:28px/1.1 "Archivo Black",Archivo,sans-serif}
 #expImg{max-width:100%;max-height:44dvh;display:block;margin:12px auto;box-shadow:0 6px 24px rgba(0,0,0,.2)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--pan);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw;text-align:center}
 #toast.show{opacity:1}
+a.btn.pri{background:var(--acc);color:#fff;border-color:transparent;font-weight:700}
 a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--soft);color:var(--ink);text-decoration:none;font-size:15px}
 @media(max-width:860px){
  html,body{height:auto}
@@ -225,8 +226,9 @@ a.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;bord
  <button id="mkExp" hidden>Create image</button><p class="note" id="expBusy">Creating your image…</p>
  <div id="expOut" hidden>
   <img id="expImg" alt="Your exported collage">
-  <div class="row"><button id="saveF" class="pri" hidden>Save JPEG</button><a id="dlA" class="btn pri" download="collage.jpeg" hidden style="background:var(--acc);color:#fff;border-color:transparent;font-weight:700">Download JPEG</a><button id="copyI">Copy image</button></div>
-  <p class="note">On iPhone you can also press and hold the picture, then tap Save to Photos.</p>
+  <div class="row"><button id="shareI" class="pri" hidden>Save to Photos</button><button id="saveF" class="pri" hidden>Save JPEG</button><a id="dlA" class="btn pri" download="collage.jpeg" hidden>Download JPEG</a><button id="copyI">Copy image</button></div>
+  <p class="note" id="shareNote" hidden>On iPhone, tap Save to Photos, then choose <b>Save Image</b> at the top of the sheet.</p>
+  <p class="note">You can also press and hold the picture, then tap Save to Photos (or right-click it on a computer).</p>
  </div>
  <div class="row" style="margin-top:14px;justify-content:flex-end"><button id="expClose">Close</button></div>
 </dialog>
@@ -537,10 +539,11 @@ $('#expClose').onclick=()=>$('#exp').close();
 function renderFull(){const s=expInfo(),c=document.createElement('canvas');c.width=S.w*s;c.height=S.h*s;render(c.getContext('2d'),c.width,c.height,false);return c}
 let mkN=0;async function make(){const n=++mkN;$('#expBusy').hidden=false;$('#expOut').hidden=true;await document.fonts.ready;await new Promise(r=>setTimeout(r,30));if(n!==mkN)return;
  try{const c=renderFull();const mime={png:'image/png',jpeg:'image/jpeg',webp:'image/webp'}[fmt];const bl=await new Promise(r=>c.toBlob(r,mime,.93));if(n!==mkN)return;lastBlob=bl;lastBlob._c=c;
-  if(lastUrl)URL.revokeObjectURL(lastUrl);lastUrl=URL.createObjectURL(lastBlob);$('#expImg').src=lastUrl;$('#dlA').href=lastUrl;$('#dlA').download=fname();$('#dlA').textContent='Download '+FN[fmt];$('#saveF').textContent='Save '+FN[fmt];
+  if(lastUrl)URL.revokeObjectURL(lastUrl);lastUrl=URL.createObjectURL(lastBlob);$('#expImg').src=lastUrl;const file=new File([lastBlob],fname(),{type:lastBlob.type});lastBlob._f=file;let cs=false;try{cs=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(_){}$('#shareI').hidden=!cs;$('#shareNote').hidden=!cs;$('#saveF').classList.toggle('pri',!cs);$('#dlA').classList.toggle('pri',!cs);$('#dlA').href=lastUrl;$('#dlA').download=fname();$('#dlA').textContent='Download '+FN[fmt];$('#saveF').textContent='Save '+FN[fmt];
   $('#saveF').hidden=!dl;$('#dlA').hidden=!!dl;$('#expOut').hidden=false}catch(err){toast('Could not create the image. Try a smaller size.')}$('#expBusy').hidden=true}
 $('#mkExp').onclick=make;
 $('#saveF').onclick=async()=>{if(!dl||!lastBlob)return;try{await dl.save({filename:fname(),data:lastBlob});toast('Saved')}catch(e){const c=e&&e.code;if(c==='declined')return;if(c==='rate_limited'){toast('One moment, then try again');return}toast('Saving is not available here. Long-press or right-click the picture to save it.');if(['unavailable','not_granted','capability_disabled','capability_removed','host_unavailable'].includes(c)){dl=null;$('#saveF').hidden=true;$('#dlA').hidden=false}}};
+$('#shareI').onclick=async()=>{if(!lastBlob||!lastBlob._f)return;try{await navigator.share({files:[lastBlob._f]})}catch(e){if(e&&e.name==='AbortError')return;$('#shareI').hidden=true;$('#shareNote').hidden=true;toast('Sharing is blocked here. Press and hold the picture, then tap Save to Photos.')}};
 $('#copyI').onclick=async()=>{try{let b=lastBlob;if(fmt!=='png')b=await new Promise(r=>lastBlob._c.toBlob(r,'image/png'));await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);toast('Copied to clipboard')}catch(_){toast('Copying images is blocked here. Long-press or right-click the picture instead.')}};
 try{const u=window.claude&&window.claude.use;if(u)u('downloads').then(d=>{dl=d||null}).catch(()=>{})}catch(_){}
 
